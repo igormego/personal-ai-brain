@@ -1,6 +1,6 @@
 # Brain v0.5 — Conversational Responses tool loop
 
-_Status: merged code must be verified in GitHub CI; **not** a live Gateway deployment. See Issue #60 and Gateway Issue #25._
+_Status: owner-run API smoke and two-turn synthetic conversation verified on 2026-12-05; **not** a live Gateway deployment. See Issue #60 and Gateway Issue #25._
 
 ## What changed from v0.3/v0.4
 
@@ -118,6 +118,47 @@ Suggested non-sensitive turns:
 Expected broad behavior: model requests a safe Project OS read, sees `fixture-only` phase and `unknown` freshness, explains that real status is unverified, then naturally responds to the follow-up. **Do not interpret anything the demo says about Homelab as an actual verified project fact.**
 
 Demo runs up to **two user turns × three paid API requests** (upper bound six). There is no persistent application-level monetary quota ledger in this one-off script. API project spending settings and prepaid credit are not a replacement for per-request caps, and spend enforcement may not be instantaneous. Use the script only after deliberate opt-in. It does not print or save the API key or the full original conversation in logs; the terminal naturally shows your own input.
+
+## Verified existing-runtime acceptance — 2026-12-05
+
+The operator reused the existing Debian/WSL manual checkout and virtual environment,
+fast-forwarded to `8534a227dcb2ce388facea59e6c6c57dce09c094`. No second runtime,
+service, inference broker or Gateway deployment was created. Focused offline
+conversation/roundtrip checks passed: **60 tests** using existing system pytest.
+
+The owner entered the replacement assistant-runtime service account key in a
+separate terminal with masked input. It atomically replaced the existing
+`~/.config/pab/brain-api-key`, outside the repository, owned by the runner UID
+and mode `0600` (parent `0700`). No key value, fragment, fingerprint, command-line
+secret or conversation transcript was retained in project evidence.
+
+- Existing `brain_live_decision.py`: one successful `gpt-6-luna` Responses call,
+  3,088 ms; selected `project_os.status(homelab)`; 370 input / 36 output tokens.
+  This was a decision only, not a live backend read.
+- Existing `brain_conversation_demo.py`: both conversational turns succeeded.
+  Each made two model requests and one validated fixture Project OS tool read.
+  Usage: 993 / 101 and 1,185 / 127 input/output tokens.
+- Total: **5 API requests, 2 synthetic tool reads, 2,548 input / 264 output tokens,
+  zero automatic retries**. Answers correctly qualified the demo-only source and
+  unknown freshness, including the follow-up. No current-cost estimate is inferred
+  from the historical rate constants in the smoke script.
+
+This verifies the installed key, Responses/model access and bounded conversational
+function-call roundtrip. Other selected API capabilities, budget-enforcement timing,
+live source data, Gateway delivery and WhatsApp remain unverified here. The owner
+reports Never expiration and a USD 15 monthly per-key limit; enforcement can lag.
+
+### Credential renewal lesson
+
+Trigger: an inventory has multiple OpenAI consumers or the checkout predates the
+latest handoff. Resolve the exact consumer from the latest checkpoint, inspect the
+existing runner/import and permission metadata, then reuse that runtime.
+Here the assistant key belonged to the manual Brain runner, not the older
+`/etc/.../inference` broker. The shortest repeat is masked replacement → one
+bounded smoke request → existing fixture conversation → sanitized result receipt.
+The owner's hidden input was the only necessary manual step; metadata-only status
+receipts eliminated terminal-output relays. Keep fixture acceptance separate from
+live Gateway acceptance rather than creating another security/runtime prototype.
 
 ## Next externally meaningful acceptance — Gateway owner
 
