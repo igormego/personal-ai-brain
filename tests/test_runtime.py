@@ -116,23 +116,34 @@ def test_concurrent_run_is_rejected_without_overwriting_last_result(tmp_path):
     assert not (tmp_path / "latest.json").exists()
 
 
-def test_collection_reads_canonical_map_through_contents_api(monkeypatch):
+@pytest.mark.parametrize("map_exists", [True, False])
+def test_collection_reads_canonical_map_through_contents_api(monkeypatch, map_exists):
     import base64
     import io
+    from urllib.error import HTTPError
     from personal_ai_brain import github_reader
 
+    expected = "https://api.github.com/repos/igormego/personal-project-brain/contents/core/project-map.yaml?ref=main"
     urls = []
 
     def open_map(request, timeout):
         urls.append(request.full_url)
+        if request.full_url != expected or not map_exists:
+            raise HTTPError(request.full_url, 404, "Not Found", {}, None)
         body = base64.b64encode(b"projects: []").decode("ascii")
         return io.StringIO(json.dumps({"type": "file", "encoding": "base64", "content": body}))
 
     monkeypatch.setattr(github_reader, "urlopen", open_map)
     reader = runtime.RunReader("synthetic")
-    runtime.collect(reader)
-    assert reader.read_failures == 0
-    assert urls == ["https://api.github.com/repos/igormego/personal-project-brain/contents/core/project-map.yaml?ref=main"]
+    _, snapshot, _ = runtime.collect(reader)
+    assert urls == [expected]
+    status, code = runtime.classify(snapshot, reader.read_failures)
+    if map_exists:
+        assert reader.read_failures == 0
+        assert code == 0
+    else:
+        assert reader.read_failures == 1
+        assert (status, code) == ("source_read_failure", 3)
 
 
 @pytest.mark.parametrize("command", runtime.COMMANDS)

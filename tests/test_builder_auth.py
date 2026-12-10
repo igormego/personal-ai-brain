@@ -67,6 +67,15 @@ class Boundaries(unittest.TestCase):
             with self.assertRaises(ValueError): publish.main('delete-main')
             read.assert_not_called()
 
+    def test_publisher_rejects_other_repository_before_git(self):
+        with patch.object(publish, 'read_token', return_value='synthetic'), patch.object(publish.urllib.request, 'build_opener') as opener, patch.object(publish.subprocess, 'run') as git:
+            opener.return_value.open.return_value = io.StringIO('{"full_name":"Other/personal-ai-brain"}')
+            with self.assertRaises(ValueError):
+                publish.main('push')
+            request = opener.return_value.open.call_args.args[0]
+            self.assertEqual(request.full_url, 'https://api.github.com/repos/igormego/personal-ai-brain')
+            git.assert_not_called()
+
     def test_no_api_redirect(self):
         self.assertIsNone(publish.NoRedirect().redirect_request(None, None, None, None, None))
 
@@ -84,7 +93,8 @@ class Boundaries(unittest.TestCase):
         self.assertIn('--dry-run', pushes[0][0])
         self.assertNotIn('--dry-run', pushes[1][0])
         for args, opts in pushes:
-            self.assertEqual(args[-2], publish.URL)
+            self.assertEqual(args[-2], 'https://github.com/igormego/personal-ai-brain.git')
+            self.assertIn('credential.username=igormego', args)
             self.assertEqual(args[-1], publish.BASE + ':refs/heads/' + publish.BRANCH)
             self.assertNotIn('--no-verify', args)
             self.assertFalse(any('hooksPath' in x or 'force' in x or 'synthetic-test-only' in x for x in args))
