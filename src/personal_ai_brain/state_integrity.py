@@ -6,6 +6,8 @@ from typing import Any, Protocol
 
 import yaml
 
+from personal_ai_brain.core_agent import DEFAULT_CENTRAL_REPOSITORY
+
 
 class TextReader(Protocol):
     def get_text(self, repository: str, path: str, ref: str = "main") -> str:
@@ -57,7 +59,7 @@ class StateIntegrityChecker:
     def __init__(
         self,
         reader: TextReader,
-        central_repository: str = "Az1mutt/personal-project-brain",
+        central_repository: str = DEFAULT_CENTRAL_REPOSITORY,
         project_map_path: str = "core/project-map.yaml",
         ref: str = "main",
     ) -> None:

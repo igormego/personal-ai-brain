@@ -10,7 +10,7 @@ from builder_askpass import read_token
 REPO = '/home/az1mutt/projects/personal-ai-brain'
 BRANCH = 'docs/builder-execution-reconciliation'
 BASE = '8f5c19ec3780f1afdf76538d0363e4632f9308f9'
-URL = 'https://github.com/Az1mutt/personal-ai-brain.git'
+URL = 'https://github.com/igormego/personal-ai-brain.git'
 HELPER = '/home/az1mutt/.local/lib/personal-ai-brain/builder-auth/builder_askpass.py'
 
 class NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -21,13 +21,13 @@ def main(action):
     if action not in ('verify', 'push'):
         raise ValueError()
     # Read-only authenticated probe; do not print response or authorization headers.
-    request = urllib.request.Request('https://api.github.com/repos/Az1mutt/personal-ai-brain', headers={
+    request = urllib.request.Request('https://api.github.com/repos/igormego/personal-ai-brain', headers={
         'Authorization': 'Bearer ' + read_token(), 'Accept': 'application/vnd.github+json',
         'User-Agent': 'personal-ai-brain-builder-auth'})
     opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirect())
     with opener.open(request, timeout=20) as response:
         data = json.load(response)
-    if data.get('full_name') != 'Az1mutt/personal-ai-brain':
+    if data.get('full_name') != 'igormego/personal-ai-brain':
         raise ValueError()
     print('AUTHENTICATED_REPOSITORY_READ_OK', flush=True)
     if action == 'verify':
@@ -49,7 +49,7 @@ def main(action):
     if git('merge-base', '--is-ancestor', BASE, head).returncode:
         raise ValueError()
     common = ['-c', 'credential.helper=', '-c', 'credential.useHttpPath=true',
-              '-c', 'credential.username=Az1mutt',
+              '-c', 'credential.username=igormego',
               '-c', 'http.followRedirects=false', '-c', 'http.sslVerify=true',
               '-c', 'protocol.allow=never', '-c', 'protocol.https.allow=always',
               'push', '--porcelain']

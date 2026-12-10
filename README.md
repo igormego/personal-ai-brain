@@ -113,7 +113,7 @@ See [Project State Quality v0.2](docs/state-quality.md).
 Requirements:
 
 - Python 3.11+
-- a GitHub token with read access to `Az1mutt/personal-project-brain`
+- a GitHub token with read access to `igormego/personal-project-brain`
 
 ```bash
 python -m venv .venv

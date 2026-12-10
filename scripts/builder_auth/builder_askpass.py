@@ -24,9 +24,9 @@ def main():
     if len(sys.argv) != 2:
         return 1
     prompt = sys.argv[1]
-    if prompt == "Username for 'https://github.com/Az1mutt/personal-ai-brain.git': ":
-        print('Az1mutt')
-    elif prompt == "Password for 'https://Az1mutt@github.com/Az1mutt/personal-ai-brain.git': ":
+    if prompt == "Username for 'https://github.com/igormego/personal-ai-brain.git': ":
+        print('igormego')
+    elif prompt == "Password for 'https://igormego@github.com/igormego/personal-ai-brain.git': ":
         print(read_token())
     else:
         return 1

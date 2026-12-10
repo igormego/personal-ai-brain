@@ -30,7 +30,7 @@ def base_contract(agent_id: str = "core-agent") -> dict:
             }
         ],
         "resources": {
-            "reads": ["github:Az1mutt/personal-project-brain/**"],
+            "reads": ["github:igormego/personal-project-brain/**"],
             "writes": [],
         },
         "approval": {"required_for": ["any_write"]},
@@ -60,7 +60,7 @@ def test_read_only_contract_rejects_write_tool() -> None:
 
 def test_read_only_contract_rejects_writable_resource() -> None:
     value = base_contract()
-    value["resources"]["writes"] = ["github:Az1mutt/example/**"]
+    value["resources"]["writes"] = ["github:igormego/example/**"]
 
     with pytest.raises(AgentContractError, match="writable resources"):
         AgentContract.from_mapping(value)

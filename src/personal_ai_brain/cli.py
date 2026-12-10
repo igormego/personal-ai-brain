@@ -10,7 +10,7 @@ from typing import Any
 import yaml
 
 from personal_ai_brain.agent_registry import AgentRegistry, AgentRegistryError
-from personal_ai_brain.core_agent import CoreAgent, Finding
+from personal_ai_brain.core_agent import DEFAULT_CENTRAL_REPOSITORY, CoreAgent, Finding
 from personal_ai_brain.github_reader import GitHubReader
 from personal_ai_brain.machine_snapshot import build_machine_snapshot
 from personal_ai_brain.rollup_proposal import RollupProposalEngine
@@ -104,7 +104,7 @@ def build_parser() -> argparse.ArgumentParser:
 def _add_core_source_arguments(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         "--central-repo",
-        default="Az1mutt/personal-project-brain",
+        default=DEFAULT_CENTRAL_REPOSITORY,
         help="Repository containing core/project-map.yaml.",
     )
     parser.add_argument("--ref", default="main")

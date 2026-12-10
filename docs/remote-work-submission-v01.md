@@ -7,7 +7,7 @@ repository, model backend, task publisher or deployment capability is introduced
 
 ## Caller contract
 
-Create an issue in private `Az1mutt/personal-project-brain`, title exactly
+Create an issue in private `igormego/personal-project-brain`, title exactly
 `pab-control/v0.1`, body a raw control v0.1 JSON object. The existing six envelope
 fields and freshness/8 KiB limits apply. `requested_by` is audit metadata, never
 authorization: everyone authorized to create issues in this private repository

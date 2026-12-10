@@ -58,7 +58,7 @@ def valid_state(
 
 
 def test_valid_single_project_state_has_no_quality_findings() -> None:
-    central = "Az1mutt/personal-project-brain"
+    central = "igormego/personal-project-brain"
     path = "projects/example/state.yaml"
     project_map = {
         "projects": [
@@ -87,7 +87,7 @@ def test_valid_single_project_state_has_no_quality_findings() -> None:
 
 
 def test_sync_storage_mismatch_is_an_error() -> None:
-    central = "Az1mutt/personal-project-brain"
+    central = "igormego/personal-project-brain"
     path = "projects/example/state.yaml"
     project_map = {
         "projects": [
@@ -114,8 +114,8 @@ def test_sync_storage_mismatch_is_an_error() -> None:
 
 
 def test_workstream_requires_workstream_scope_and_name() -> None:
-    central = "Az1mutt/personal-project-brain"
-    repo = "Az1mutt/example"
+    central = "igormego/personal-project-brain"
+    repo = "igormego/example"
     root_path = ".project/state.yaml"
     child_path = ".project/workstreams/infra.yaml"
     project_map = {
@@ -155,7 +155,7 @@ def test_workstream_requires_workstream_scope_and_name() -> None:
 
 
 def test_attention_policy_warns_for_active_but_not_background_or_deferred() -> None:
-    central = "Az1mutt/personal-project-brain"
+    central = "igormego/personal-project-brain"
     project_map = {
         "projects": [
             {
@@ -207,7 +207,7 @@ def test_attention_policy_warns_for_active_but_not_background_or_deferred() -> N
 
 
 def test_needs_refresh_attention_is_stale_after_zero_days() -> None:
-    central = "Az1mutt/personal-project-brain"
+    central = "igormego/personal-project-brain"
     path = "projects/career/state.yaml"
     project_map = {
         "projects": [
@@ -235,7 +235,7 @@ def test_needs_refresh_attention_is_stale_after_zero_days() -> None:
 
 
 def test_project_map_freshness_override_can_relax_policy() -> None:
-    central = "Az1mutt/personal-project-brain"
+    central = "igormego/personal-project-brain"
     path = "projects/example/state.yaml"
     project_map = {
         "projects": [

@@ -18,7 +18,7 @@ Whole-host reboot remains pending and outside this milestone.
 
 Use the ChatGPT project's own GitHub connector. Do not delegate this caller test
 to Codex, SSH or a Homelab CLI. Destination: private
-`Az1mutt/personal-project-brain`; title exactly `pab-control/v0.1`.
+`igormego/personal-project-brain`; title exactly `pab-control/v0.1`.
 Paste only each JSON object as the issue body, without Markdown fences or prose.
 
 The unused UUIDs and timestamps below were generated at 2026-10-11T00:20:16.964638+00:00.

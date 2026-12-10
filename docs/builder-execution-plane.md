@@ -6,7 +6,7 @@ Media remains parked and is excluded from builder scope.
 
 ## Verified current map
 
-The authoritative source is `Az1mutt/personal-ai-brain`, default branch `main`,
+The authoritative source is `igormego/personal-ai-brain`, default branch `main`,
 verified at `828f9ce`. Its current AGENTS policy and `.project/state.yaml` were read
 after fetching. The initial Homelab checkout was seven commits behind: its old
 pending ChatGPT gate is superseded by recorded acceptance in private Issues #28–29.
