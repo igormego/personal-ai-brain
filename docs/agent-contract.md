@@ -65,7 +65,7 @@ tools:
 
 resources:
   reads:
-    - "github:Az1mutt/personal-project-brain/**"
+    - "github:igormego/personal-project-brain/**"
   writes: []
 
 approval:

@@ -26,8 +26,8 @@ def build_files(
     child: dict,
     child_attention: str = "active",
 ) -> dict[tuple[str, str, str], str]:
-    central = "Az1mutt/personal-project-brain"
-    repo = "Az1mutt/example"
+    central = "igormego/personal-project-brain"
+    repo = "igormego/example"
     project_map = {
         "projects": [
             {

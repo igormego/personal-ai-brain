@@ -30,8 +30,8 @@ tools:
 
 resources:
   reads:
-    - "github:Az1mutt/personal-project-brain/core/project-map.yaml"
-    - "github:Az1mutt/personal-project-brain/projects/**/state.yaml"
+    - "github:igormego/personal-project-brain/core/project-map.yaml"
+    - "github:igormego/personal-project-brain/projects/**/state.yaml"
     - "github:*:/.project/state.yaml"
     - "github:*:/.project/workstreams/*.yaml"
   writes: []

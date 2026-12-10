@@ -114,3 +114,29 @@ def test_concurrent_run_is_rejected_without_overwriting_last_result(tmp_path):
         result, code = runtime.run_job("core-report", tmp_path, tmp_path / "absent")
     assert (result, code) == ({"status": "busy"}, 5)
     assert not (tmp_path / "latest.json").exists()
+
+
+def test_collection_reads_canonical_map_through_contents_api(monkeypatch):
+    import base64
+    import io
+    from personal_ai_brain import github_reader
+
+    urls = []
+
+    def open_map(request, timeout):
+        urls.append(request.full_url)
+        body = base64.b64encode(b"projects: []").decode("ascii")
+        return io.StringIO(json.dumps({"type": "file", "encoding": "base64", "content": body}))
+
+    monkeypatch.setattr(github_reader, "urlopen", open_map)
+    reader = runtime.RunReader("synthetic")
+    runtime.collect(reader)
+    assert reader.read_failures == 0
+    assert urls == ["https://api.github.com/repos/igormego/personal-project-brain/contents/core/project-map.yaml?ref=main"]
+
+
+@pytest.mark.parametrize("command", runtime.COMMANDS)
+def test_core_cli_default_repository(command):
+    from personal_ai_brain.cli import build_parser
+
+    assert build_parser().parse_args([command]).central_repo == "igormego/personal-project-brain"

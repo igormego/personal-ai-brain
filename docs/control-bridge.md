@@ -372,7 +372,7 @@ Both are mode-600 files mounted as read-only file secrets, never token values in
 environment variables, command arguments, image build context or Git. Worker
 configuration contains only paths. Fine-grained transport permissions:
 
-- Resource owner `Az1mutt`; only repository `personal-project-brain`.
+- Resource owner `igormego`; only repository `personal-project-brain`.
 - Metadata read; Issues read/write; no Contents permission or other write scope.
 - The separate existing Core token continues to provide source Contents read.
 

@@ -44,7 +44,8 @@ def test_duplicate_json_keys_and_size():
 
 def test_duplicates_conflicts_and_stale_duplicate(tmp_path):
     store = storage.Store(tmp_path)
-    value = parsed()
+    # Replay a v0.1 payload with its original repository identifier.
+    value = parsed(repository="Az1mutt/personal-ai-brain")
     first, created = store.submit(value, BASE)
     assert created
     again, created = storage.Store(tmp_path).submit(value, BASE)

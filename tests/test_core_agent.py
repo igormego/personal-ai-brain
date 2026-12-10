@@ -21,7 +21,7 @@ def dump(value: dict) -> str:
 
 
 def test_active_stale_state_warns_but_deferred_stale_does_not() -> None:
-    central = "Az1mutt/personal-project-brain"
+    central = "igormego/personal-project-brain"
     project_map = {
         "projects": [
             {
@@ -66,8 +66,8 @@ def test_active_stale_state_warns_but_deferred_stale_does_not() -> None:
 
 
 def test_multi_workstream_project_reads_root_and_children() -> None:
-    central = "Az1mutt/personal-project-brain"
-    repo = "Az1mutt/example"
+    central = "igormego/personal-project-brain"
+    repo = "igormego/example"
     project_map = {
         "projects": [
             {
@@ -131,7 +131,7 @@ def test_multi_workstream_project_reads_root_and_children() -> None:
 
 
 def test_missing_state_becomes_error_instead_of_crashing() -> None:
-    central = "Az1mutt/personal-project-brain"
+    central = "igormego/personal-project-brain"
     project_map = {
         "projects": [
             {
@@ -156,7 +156,7 @@ def test_missing_state_becomes_error_instead_of_crashing() -> None:
 
 
 def test_markdown_report_contains_gate_and_next_action() -> None:
-    central = "Az1mutt/personal-project-brain"
+    central = "igormego/personal-project-brain"
     project_map = {
         "projects": [
             {

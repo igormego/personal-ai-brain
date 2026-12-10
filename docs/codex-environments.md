@@ -41,7 +41,7 @@ an environment acceptance record, distinct from the verification script's
 
 | Capability | Verified result |
 | --- | --- |
-| Repository scope | `Az1mutt/personal-ai-brain` and `Az1mutt/homelab-infrastructure`, both available in the isolated Cloud workspace |
+| Repository scope | `igormego/personal-ai-brain` and `igormego/homelab-infrastructure`, both available in the isolated Cloud workspace |
 | Repository policy | Both repository `AGENTS.md` files load correctly |
 | Git | Local Git operations work |
 | Python tooling | Python, pytest and PyYAML available |

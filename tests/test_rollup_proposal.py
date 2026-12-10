@@ -18,8 +18,8 @@ def dump(value: dict) -> str:
 
 
 def test_single_active_workstream_proposes_unambiguous_narrative() -> None:
-    central = "Az1mutt/personal-project-brain"
-    repo = "Az1mutt/recipe-intelligence-system"
+    central = "igormego/personal-project-brain"
+    repo = "igormego/recipe-intelligence-system"
     project_map = {
         "projects": [
             {
@@ -100,8 +100,8 @@ def test_single_active_workstream_proposes_unambiguous_narrative() -> None:
 
 
 def test_multiple_active_workstreams_do_not_get_fake_narrative_synthesis() -> None:
-    central = "Az1mutt/personal-project-brain"
-    repo = "Az1mutt/homelab-infrastructure"
+    central = "igormego/personal-project-brain"
+    repo = "igormego/homelab-infrastructure"
     project_map = {
         "projects": [
             {
@@ -170,8 +170,8 @@ def test_multiple_active_workstreams_do_not_get_fake_narrative_synthesis() -> No
 
 
 def test_root_verification_is_never_downgraded() -> None:
-    central = "Az1mutt/personal-project-brain"
-    repo = "Az1mutt/example"
+    central = "igormego/personal-project-brain"
+    repo = "igormego/example"
     project_map = {
         "projects": [
             {

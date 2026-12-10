@@ -52,8 +52,8 @@
       "required_checks": ["Git", "GitHub"],
       "environment_name": "pab-homelab-dev",
       "repositories": [
-        "Az1mutt/personal-ai-brain",
-        "Az1mutt/homelab-infrastructure"
+        "igormego/personal-ai-brain",
+        "igormego/homelab-infrastructure"
       ],
       "acceptance": {
         "status": "VERIFIED_WITH_WARNING",
