@@ -283,33 +283,31 @@ outbound delivery into a normal ChatGPT conversation remains unverified.
 [Personal Assistant Gateway #25](https://github.com/igormego/personal-ai-brain/issues/25)
 stays OPEN. No WhatsApp adapter or additional permissions are enabled.
 
-## Optional Assistant movie planning bridge — source-only, NOT deployed (2026-10-27)
+## Owner-authenticated media operations
 
-The source-level `media.plan_movie` hook is registered **only when a trusted
-`media_plan_provider` is supplied** to `build_registry`. The production control
-worker currently supplies no such provider; an external Issues request will still
-receive `unknown_capability`. There is no `media.request_movie` write capability.
+On the current Homelab deployment, `media.resource_read` serves the
+existing media snapshots and scheduled report. `media.stack_read` serves
+allowlisted live views. `media.stack_effect` accepts one exact target
+for an enabled standing-scope operation. These calls use the authenticated
+owner's private Control transport. An effect receipt distinguishes verified
+state from acknowledgement for asynchronous operations.
 
-The source adapter in `assistant_media_plan.py` invokes only the existing Homelab
+`media.plan_movie` uses the existing Homelab
 `tools/movie-intelligence/plan-cli.mjs` using a fixed, operator-owned Node binary,
 absolute script path, exact sanitized selector fields, no shell, no inherited
 environment, and a bounded execution timeout/output. It validates an allowlisted
-non-mutating result. The Homelab CLI itself calls only the accepted Seerr
-`plan_movie_request` path; it has **no `--execute` flag** and no arbitrary network
-request, command or server options.
+non-mutating result. `media.request_movie` requires a root-managed, expiring
+approval matching both the exact TMDb ID and the request UUID. The host
+reserves that movie in the existing Control ledger before its single
+submission attempt and validates the Seerr receipt. An uncertain result
+requires reconciliation before any further action. [Media Request Issue #38](https://github.com/igormego/personal-ai-brain/issues/38)
+tracks live acceptance.
 
-Production integration is NOT authorized by this source merge. The operator must
-first verify a pinned immutable CLI/source revision, Node >=24.14, existing private
-Movie Intelligence DB read-only access, Seerr/Radarr GET connectivity, least-privilege
-credentials and isolation; no new mounts, users or secrets are introduced here.
-Also preserve the pending [control restart/durable-Compose gate #34](https://github.com/igormego/personal-ai-brain/issues/34)
-before another control image update.
-
-A returned `requestable` plan means only that the existing wrapper's read-only
-preflight regards a movie as requestable. It does **not** authorize a Seerr POST,
-acquisition, a new Radarr search or a download. [Media Request Issue #38](https://github.com/igormego/personal-ai-brain/issues/38)
-owns future production planning acceptance and the separate, durable authorized
-movie-write capability.
+The on-demand Media Agent accepts an explicit owner-supplied typed effect.
+For a Seerr request, pass an effect with `service: "seerr"`,
+`operation: "request_movie"`, `target_id` set to the approved TMDb ID, and
+`value: true`. The run's `--request-id` must match the host approval. Its
+daily schedule only reads evidence and writes the daily report.
 
 ## Result and idempotency
 
