@@ -68,7 +68,10 @@ def _positive(value):
 
 def _target_ok(service, value):
     if service == "sabnzbd":
-        return type(value) is str and re.fullmatch(r"SABnzbd_nzo_[a-z0-9_]{8}", value) is not None
+        return type(value) is str and re.fullmatch(
+            r"(?:SABnzbd_nzo_[a-z0-9_]{8}|[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})",
+            value,
+        ) is not None
     if service == "qbittorrent":
         return type(value) is str and re.fullmatch(r"[a-f0-9]{40}(?:[a-f0-9]{24})?", value) is not None
     return _positive(value)
