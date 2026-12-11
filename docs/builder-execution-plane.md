@@ -260,3 +260,42 @@ for its strict contract, actual isolation boundary, durable state and acceptance
 evidence. This supersedes the earlier unimplemented-runner status in this
 historical reconciliation. Remote intake, models and task publication remain
 unimplemented; whole-host reboot acceptance is explicitly pending.
+
+## Native Homelab Builder: Media Agent pilot
+
+[PAB Issue #64](https://github.com/igormego/personal-ai-brain/issues/64)
+tracks host authentication, one scheduled acceptance run and the rollout
+decision. The Builder uses a dedicated Codex home and a pinned Git worktree.
+Use the official Codex headless login on the host. Keep runtime credentials
+outside the Builder worktree and command sandbox.
+
+The Media Agent consumes the existing [Radarr and Seerr resource grants](https://github.com/igormego/personal-ai-brain/issues/83)
+and validates the collector snapshots against the broker's existing 120-second
+freshness window. It sends bounded status data and IDs to Responses. The model
+selects registered resources and can follow an identifier only after an earlier
+read returned it. Each run allows up to four tool selections and five model
+requests, with no automatic retries. The local JSON report records the selected
+resources, source timestamps, status evidence, model answer and token usage.
+
+From a reviewed checkout, the offline candidate test is:
+
+```bash
+PYTHONPATH=src python3 -B -m unittest discover -s tests -p test_media_agent.py
+```
+
+For one approved scheduled smoke run, start the module as a user-level systemd
+oneshot with a transient timer. Set its working directory to the reviewed
+checkout and `PYTHONPATH` to its `src` directory. Pass only paths and the
+explicit spending opt-in to the module:
+
+```bash
+python3 -B -m personal_ai_brain.media_agent \
+  --key-file <PRIVATE_RESPONSES_KEY_FILE> \
+  --report <PRIVATE_REPORT_DIR>/media-agent-smoke.json \
+  --allow-paid-call
+```
+
+Verify the timer fired and the report records fresh reads from both services
+before recording live acceptance. Recurring operation requires an authorized
+schedule and budget. Keep the existing Work Runner, Control transport and
+media mutation settings in place.
