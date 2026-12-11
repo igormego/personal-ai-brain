@@ -32,9 +32,12 @@ def baseline(tmp_path):
     assert ctl.count(approved_registration) == 1
     ctl = ctl.replace(approved_registration, "", 1)
     start = ctl.index("        movie_request = (")
-    end = ctl.index("        if not (bounded_work or approved_effect or movie_request)", start)
+    end = ctl.index("            raise Rejected(\"capability_policy_denied\")", start)
     ctl = ctl[:start] + ctl[end:]
-    ctl = ctl.replace("not (bounded_work or approved_effect or movie_request)", "not bounded_work", 1)
+    rejection = "            raise Rejected(\"capability_policy_denied\")"
+    ctl = ctl.replace(rejection,
+        "        if not bounded_work and (capability.risk_level != \"read_only\" or capability.side_effect_class != \"none\"):\n"
+        + rejection, 1)
     storage_start = ctl.index('    # Opt-in generic host resource read.')
     storage_end = ctl.index('    # Source-only opt-in:', storage_start)
     ctl = ctl[:storage_start] + ctl[storage_end:]

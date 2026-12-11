@@ -87,6 +87,19 @@ def without_arr_worker(text):
     Sonarr63-only synthesis. The original immutable BASE_HASHES gate stays
     authoritative; no ARR code/credentials/owner guard enters that candidate.
     """
+    if "media.stack_effect" in text:
+        text = replace_once(text,
+            '                                              "media.stack_read", "media.stack_effect",\n', "")
+        text = replace_once(text,
+            '("effect.execute", "media.request_movie", "media.stack_effect")',
+            '("effect.execute", "media.request_movie")')
+        text = text.replace('capability.id in ("media.request_movie", "media.stack_effect")',
+                            'capability.id == "media.request_movie"')
+        text = replace_once(text, '''    if os.environ.get("PAB_MEDIA_STACK_ENABLED") == "1":
+        from .media_stack_runtime import register_control
+
+        register_control(registry, allow_effects=os.environ.get("PAB_MEDIA_STACK_EFFECTS_ENABLED") == "1")
+''', "")
     if "MEDIA_AGENT_REPORT_ID" in text:
         text = replace_once(text,
             "from personal_ai_brain.media_agent_report import RESOURCE_ID as MEDIA_AGENT_REPORT_ID, read_latest_report\n", "")

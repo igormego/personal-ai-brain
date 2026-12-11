@@ -122,7 +122,11 @@ class Registry:
         movie_request = (capability.id == 'media.request_movie'
                          and capability.risk_level == 'approved_effect'
                          and capability.side_effect_class == 'seerr_movie_request')
-        if not (bounded_work or approved_effect or movie_request) and (capability.risk_level != "read_only" or capability.side_effect_class != "none"):
+        standing_media = (capability.id == 'media.stack_effect'
+                          and capability.risk_level == 'approved_effect'
+                          and capability.side_effect_class == 'standing_media_effect')
+        if not (bounded_work or approved_effect or movie_request or standing_media) and (
+                capability.risk_level != "read_only" or capability.side_effect_class != "none"):
             raise Rejected("capability_policy_denied")
         self.capabilities[capability.id] = capability
 

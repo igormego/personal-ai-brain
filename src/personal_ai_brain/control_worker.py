@@ -114,6 +114,7 @@ class Worker:
                                                                MEDIA_AGENT_REPORT_ID))
                         or capability.id in ("homelab.resource_read", "effect.execute",
                                               "media.plan_movie", "media.request_movie",
+                                              "media.stack_read", "media.stack_effect",
                                               "work.submit", "work.status", "work.cancel")):
                     author = issue.get("user")
                     if (type(author) is not dict
@@ -133,7 +134,7 @@ class Worker:
                     else:
                         if existing["status"] == "processing":
                             error = ("effect_outcome_uncertain_needs_review"
-                                     if capability.id == "media.request_movie"
+                                     if capability.id in ("media.request_movie", "media.stack_effect")
                                      else "interrupted_execution_not_retried")
                             existing.update(status="capability_execution_failed",
                                             error=error,
@@ -141,7 +142,7 @@ class Worker:
                             self.save(request_path, existing)
                         record.update(status="duplicate", original_status=existing["status"],
                                       original_issue=existing["transport_issue"], result=existing.get("result"))
-                        if capability.id == "media.request_movie":
+                        if capability.id in ("media.request_movie", "media.stack_effect"):
                             record["error"] = existing.get("error")
                 else:
                     record.update(payload_hash=payload_hash, status="processing", execution_start=timestamp())
@@ -150,7 +151,7 @@ class Worker:
                         with deadline():
                             if capability.id in {'work.submit', 'work.status', 'work.cancel'}:
                                 result = capability.handler(arguments, request_id=correlation)
-                            elif capability.id in ("effect.execute", "media.request_movie"):
+                            elif capability.id in ("effect.execute", "media.request_movie", "media.stack_effect"):
                                 result = capability.handler(arguments, request_id=correlation)
                             else:
                                 result = capability.handler(arguments)
@@ -163,7 +164,7 @@ class Worker:
                         record.update(status="capability_execution_failed", error="source_read_failure")
                     except ExecutionTimeout:
                         error = ("effect_outcome_uncertain_needs_review"
-                                 if capability.id == "media.request_movie" else "execution_timeout")
+                                 if capability.id in ("media.request_movie", "media.stack_effect") else "execution_timeout")
                         record.update(status="capability_execution_failed", error=error)
                     except Exception:
                         record.update(status="capability_execution_failed", error="handler_failed")
@@ -327,6 +328,10 @@ def serve(state=STATE, heartbeat=BEAT):
         approved_effect_provider=effect_provider,
         media_plan_provider=movie_plan_provider, movie_request_provider=movie_request_provider,
     )
+    if os.environ.get("PAB_MEDIA_STACK_ENABLED") == "1":
+        from .media_stack_runtime import register_control
+
+        register_control(registry, allow_effects=os.environ.get("PAB_MEDIA_STACK_EFFECTS_ENABLED") == "1")
     def pulse():
         atomic_json(heartbeat, {"time": time.time()})
     worker = Worker(state, GitHubIssues(control_token), registry, redactor, pulse, stop.is_set)
