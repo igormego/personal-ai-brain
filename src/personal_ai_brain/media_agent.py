@@ -219,7 +219,10 @@ def diagnose(broker: ResourceQueryBroker, respond, *, goal: str | None = None) -
                 else:
                     status = "insufficient_source_evidence"
                 break
-            …51 tokens truncated…urce_id"]
+            if choice == "none" or len(step.tool_calls) != 1:
+                raise DiagnosisUnavailable("invalid_tool_batch")
+            call = step.tool_calls[0]
+            selector = call.arguments["resource_id"]
             if call.call_id in seen_call_ids or selector not in queries:
                 raise DiagnosisUnavailable("unregistered_or_replayed_tool_call")
             seen_call_ids.add(call.call_id)
