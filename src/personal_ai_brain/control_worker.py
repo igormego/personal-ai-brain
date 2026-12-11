@@ -14,6 +14,7 @@ import uuid
 from personal_ai_brain.control import CapabilityFailed, Redactor, Rejected, build_registry, parse_request
 from personal_ai_brain.approved_effect import EffectDenied, EffectUncertain
 from personal_ai_brain.github_issues import GitHubIssues, REPOSITORY, TITLE, TransportError
+from personal_ai_brain.media_agent_report import RESOURCE_ID as MEDIA_AGENT_REPORT_ID, read_latest_report
 from personal_ai_brain.runtime import RunReader, atomic_json, timestamp
 
 STATE = Path(os.environ.get("PAB_CONTROL_STATE", "/control"))
@@ -104,12 +105,13 @@ class Worker:
                 record.update(request_id=correlation, capability=request["capability"],
                               requested_by=request["requested_by"], requested_at=request["requested_at"])
                 capability, arguments = self.registry.resolve(request["capability"], request["arguments"])
-                # Title-level ARR inventory is persistently disclosed in private
-                # Issues + the durable ledger. requested_by is user-controlled
+                # Owner-scoped reads are persistently disclosed in private
+                # Issues and the durable ledger. requested_by is user-controlled
                 # metadata, never proof of owner identity. Bind to GitHub's
                 # authenticated issue author on every newly admitted request.
                 if ((capability.id == "media.resource_read"
-                        and arguments.get("resource_id") in ("arr/radarr", "arr/sonarr", "arr/seerr"))
+                        and arguments.get("resource_id") in ("arr/radarr", "arr/sonarr", "arr/seerr",
+                                                               MEDIA_AGENT_REPORT_ID))
                         or capability.id in ("homelab.resource_read", "effect.execute",
                                               "media.plan_movie", "media.request_movie",
                                               "work.submit", "work.status", "work.cancel")):
@@ -319,6 +321,9 @@ def serve(state=STATE, heartbeat=BEAT):
         Path("/core-state"), lambda: RunReader(core_token),
         redactor, Client(), host_audit_snapshot=audit_file,
         media_resource_provider=media_provider, host_storage_snapshot=storage_file,
+        media_agent_report_provider=(read_latest_report
+                                     if os.environ.get("PAB_MEDIA_AGENT_REPORT_ENABLED") == "1"
+                                     else None),
         approved_effect_provider=effect_provider,
         media_plan_provider=movie_plan_provider, movie_request_provider=movie_request_provider,
     )
