@@ -118,10 +118,12 @@ def submit(tmdb_id, env):
         raise EffectUncertain("effect_outcome_uncertain") from None
 
 
-def execute(request, *, planner, get_approval, reserve, submit_movie, clock=time.time):
+def execute(request, *, planner, get_approval, reserve, submit_movie, clock=time.time, media_stack=None):
     if type(request) is not dict or set(request) != {"operation", "arguments", "request_id"}:
         _deny()
     arguments, request_id = request["arguments"], request["request_id"]
+    if media_stack is not None and request["operation"] in ("media.stack_read", "media.stack_effect"):
+        return media_stack(request)
     if request["operation"] == PLAN and request_id is None:
         return planner(arguments)
     if request["operation"] != REQUEST:
@@ -144,7 +146,7 @@ def serve(peer, allowed_uid, **operations):
         if uid != allowed_uid:
             _deny()
         request = _read_line(peer, MAX_REQUEST)
-        if type(request) is dict and request.get("operation") == REQUEST:
+        if type(request) is dict and request.get("operation") in (REQUEST, "media.stack_effect"):
             request_id = movie_request_id(request.get("request_id"))
         result = execute(request, **operations)
         response = {"status": "completed", "result": result, "request_id": request_id}
@@ -174,10 +176,17 @@ def main():
         except (OSError, ValueError):
             _deny()
 
+    media_stack = None
+    if os.environ.get("PAB_MEDIA_STACK_ENABLED") == "1":
+        from .media_stack_runtime import host_dispatch
+
+        media_stack = host_dispatch(
+            credentials, allow_effects=os.environ.get("PAB_MEDIA_STACK_EFFECTS_ENABLED") == "1",
+        )
     with socket.socket(fileno=os.dup(0)) as peer:
         serve(peer, os.geteuid(), planner=planner, get_approval=get_approval,
               reserve=lambda request_id, tmdb_id: reserve_movie(LEDGER, request_id, tmdb_id),
-              submit_movie=lambda tmdb_id: submit(tmdb_id, env))
+              submit_movie=lambda tmdb_id: submit(tmdb_id, env), media_stack=media_stack)
 
 
 if __name__ == "__main__":

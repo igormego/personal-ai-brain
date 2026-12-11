@@ -1,0 +1,15 @@
+services:
+  maintainerr:
+    image: ghcr.io/maintainerr/maintainerr:3.34.0@sha256:89dc965ed21a531b30580219ba3b9903bcc201427f8abf2efc5ff2b2ffec4e2f
+    network_mode: bridge
+    user: "1000:1000"
+    ports:
+      - "127.0.0.1:6246:6246"
+    volumes:
+      - maintainerr-data:/opt/data
+    restart: unless-stopped
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+
+volumes:
+  maintainerr-data:
