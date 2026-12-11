@@ -24,6 +24,62 @@ def replace_once(text, old, new):
     return text.replace(old, new, 1)
 
 
+def without_media_agent_report(text):
+    """Project the current registry back to the accepted legacy Media block."""
+    if "media_agent_report_provider" not in text:
+        return text
+    replacements = (
+        (", movie_request_provider=None,\n                   media_agent_report_provider=None):",
+         ", movie_request_provider=None):"),
+        ("""    if media_resource_provider is not None or media_agent_report_provider is not None:
+        from .media_agent_report import RESOURCE_ID as report_id
+        from .assistant_media_resources import (
+            MediaResourceUnavailable, read_media_resource,
+            validate_media_selector as validate_legacy_media_selector,
+        )
+""", """    if media_resource_provider is not None:
+        from .assistant_media_resources import (
+            MediaResourceUnavailable, read_media_resource, validate_media_selector,
+        )
+"""),
+        ("""        legacy_resources = []
+        if media_resource_provider is not None:
+            legacy_resources = ["sonarr/overview", "movies/watchlist-overview"]
+            visible_views = visible_views or ["items", "profiles"]
+        report_resources = []
+        if media_agent_report_provider is not None:
+            report_resources = [report_id]
+            visible_views.append("latest")
+""", ""),
+        ("""                if type(value) is dict and value.get("resource_id") == report_id:
+                    if (media_agent_report_provider is not None
+                            and value == {"resource_id": report_id, "view": "latest", "limit": 1}
+                            and type(value["limit"]) is int):
+                        return value.copy()
+                    raise ValueError()
+""", ""),
+        ("""                if media_resource_provider is None:
+                    raise ValueError()
+                return validate_legacy_media_selector(value)
+            except (MediaResourceUnavailable, ValueError, TypeError):
+""", """                return validate_media_selector(value)
+            except (MediaResourceUnavailable, ValueError):
+"""),
+        ("""                if arguments["resource_id"] == report_id:
+                    return media_agent_report_provider()
+""", ""),
+        ("""                                            "enum": legacy_resources + list(visible_queries) + report_resources},
+                            "view": {"type": "string", "enum": visible_views},
+""", """                                            "enum": ["sonarr/overview", "movies/watchlist-overview"] +
+                                                    list(visible_queries)},
+                            "view": {"type": "string", "enum": visible_views or ["items", "profiles"]},
+"""),
+    )
+    for current, accepted in replacements:
+        text = replace_once(text, current, accepted)
+    return text
+
+
 def without_arr_worker(text):
     """Exclude the newer independent ARR read lane from the pinned Sonarr63 image.
 
@@ -31,6 +87,20 @@ def without_arr_worker(text):
     Sonarr63-only synthesis. The original immutable BASE_HASHES gate stays
     authoritative; no ARR code/credentials/owner guard enters that candidate.
     """
+    if "MEDIA_AGENT_REPORT_ID" in text:
+        text = replace_once(text,
+            "from personal_ai_brain.media_agent_report import RESOURCE_ID as MEDIA_AGENT_REPORT_ID, read_latest_report\n", "")
+        text = replace_once(text, """
+        media_agent_report_provider=(read_latest_report
+                                     if os.environ.get("PAB_MEDIA_AGENT_REPORT_ENABLED") == "1"
+                                     else None),""", "")
+        text = replace_once(text,
+            '("arr/radarr", "arr/sonarr", "arr/seerr",\n                                                               MEDIA_AGENT_REPORT_ID))',
+            '("arr/radarr", "arr/sonarr", "arr/seerr"))')
+        text = replace_once(text, "Owner-scoped reads are persistently disclosed in private\n"
+                                 "                # Issues and the durable ledger.",
+                                 "Title-level ARR inventory is persistently disclosed in private\n"
+                                 "                # Issues + the durable ledger.")
     authorization = """                # Title-level ARR inventory is persistently disclosed in private
                 # Issues + the durable ledger. requested_by is user-controlled
                 # metadata, never proof of owner identity. Bind to GitHub's
@@ -123,7 +193,7 @@ def sources(baseline, current):
         if hashlib.sha256(raw).hexdigest() != expected:
             raise ValueError("candidate_baseline_mismatch")
         result[name] = raw.decode()
-    control = (current / "control.py").read_text()
+    control = without_media_agent_report((current / "control.py").read_text())
     start = control.index("    # Source-only opt-in:")
     end = control.index("    if media_plan_provider is not None:", start)
     result["control.py"] = replace_once(
