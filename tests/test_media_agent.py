@@ -68,6 +68,12 @@ class MediaAgentTest(unittest.TestCase):
         self.assertFalse(report["effect_performed"])
         self.assertEqual(report["model_requests"], 4)
         self.assertEqual(report["token_usage"], {"input_tokens": 40, "output_tokens": 20})
+        choices = [request["tools"][0]["parameters"]["properties"]["resource_id"]["enum"]
+                   for request in provider.requests]
+        self.assertEqual(set(choices[0]), {f"{SEERR}/requests", f"{RADARR}/queue"})
+        self.assertIn(f"{RADARR}/movie:101", choices[1])
+        self.assertNotIn(f"{RADARR}/queue:87", choices[1])
+        self.assertIn(f"{RADARR}/queue:87", choices[2])
         serialized = json.dumps([provider.requests, report])
         self.assertNotIn("UNTRUSTED_TEST_TITLE", serialized)
         self.assertNotIn("PRIVATE_REASON", serialized)
