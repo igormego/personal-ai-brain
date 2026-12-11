@@ -293,5 +293,121 @@ class MediaStackTests(unittest.TestCase):
         ])
 
 
+class DiagnosticViewsTests(unittest.TestCase):
+    def test_plex_checks_exact_parts_without_disclosing_paths(self):
+        request = Mock(return_value=plex_page("Metadata", {
+            "ratingKey": "7", "title": "PRIVATE_TITLE", "Media": [{
+                "id": "8", "width": 1920, "videoCodec": "h264", "Part": [
+                    {"id": 9, "exists": "0", "accessible": "0", "file": "/PRIVATE_PATH"},
+                    {"id": 10, "exists": 1, "accessible": 1},
+                    {"id": 11, "exists": True, "accessible": False},
+                    {"id": 12, "accessible": False},
+                    {"id": 13},
+                ],
+            }],
+        }))
+        result = MediaStackAdapter(request).read(read("plex", "versions", 4, target_id=7))
+        request.assert_called_once_with("plex", "GET", "/library/metadata/7", query={"checkFiles": 1})
+        version, = result["items"][0]["versions"]
+        self.assertEqual((version["target_id"], version["width"]), (8, 1920))
+        self.assertEqual([p["availability"] for p in version["parts"]],
+                         ["missing", "accessible", "unknown", "unknown"])
+        self.assertTrue(version["more_parts"])
+        self.assertNotIn("PRIVATE", repr(result))
+
+    def test_radarr_current_file_quality_constraints_and_sanitized_history(self):
+        request = Mock(side_effect=[
+            dict(arr_item(), hasFile=True, movieFileId=30, runtime=120),
+            {"id": 2, "name": "PRIVATE_PROFILE", "cutoff": 7, "minFormatScore": 100,
+             "items": [{"quality": {"id": 7}, "allowed": False}],
+             "formatItems": [{"format": n, "score": 0} for n in range(1, 50)]
+                            + [{"format": 55, "score": -200, "name": "PRIVATE_FORMAT"}]},
+            {"id": 30, "movieId": 7, "path": "/PRIVATE_PATH", "customFormatScore": -20,
+             "quality": {"quality": {"id": 7, "source": "bluray", "resolution": 1080}},
+             "mediaInfo": {"runTime": "02:00:01.5", "videoCodec": "PRIVATE_CODEC"},
+             "languages": [{"id": 1, "name": "PRIVATE_LANGUAGE"}]},
+            [{"movieId": 7, "eventType": "grabbed", "customFormatScore": 120,
+              "sourceTitle": "PRIVATE_RELEASE"},
+             {"movieId": 7, "eventType": "PRIVATE_EVENT", "customFormatScore": "PRIVATE_SCORE"}],
+        ])
+        result = MediaStackAdapter(request).read(read("radarr", "selection", 2, target_id=7))
+        selection, = result["items"]
+        self.assertEqual(selection["movie_file_id"], 30)
+        self.assertEqual(selection["file"]["run_time_seconds"], 7201)
+        self.assertEqual(selection["file"]["language_ids"], [1])
+        self.assertEqual(selection["file"]["format_score"], -20)
+        profile = selection["profile"]
+        self.assertEqual(profile["cutoff_id"], 7)
+        self.assertEqual(profile["min_format_score"], 100)
+        self.assertEqual(profile["qualities_low_to_high"], [["quality", 7, False]])
+        self.assertEqual(profile["format_scores"], [{"format_id": 55, "score": -200}])
+        self.assertEqual(selection["history"], [
+            {"event": "grabbed", "format_score": 120}, {"event": "unknown", "format_score": None},
+        ])
+        self.assertNotIn("PRIVATE", repr(result))
+        self.assertEqual(request.call_args_list, [
+            call("radarr", "GET", "/api/v3/movie/7"),
+            call("radarr", "GET", "/api/v3/qualityprofile/2"),
+            call("radarr", "GET", "/api/v3/moviefile/30"),
+            call("radarr", "GET", "/api/v3/history/movie", query={"movieId": 7}),
+        ])
+
+    def test_large_diagnostic_responses_fit_existing_socket(self):
+        import json
+        from personal_ai_brain.host_effect_socket import MAX_RESPONSE
+
+        max_id = 2147483647
+        max_value = 2**53 - 1
+        part = dict(id=max_id, size=max_value, duration=max_value, exists=True, accessible=True)
+        version = dict(id=max_id, width=max_value, height=max_value, bitrate=max_value,
+                       duration=max_value, audioChannels=max_value, Part=[part] * 30)
+        live = plex_page("Metadata", {"ratingKey": "7", "Media": [version] * 30})
+        quality = dict(id=max_id, allowed=False, items=[
+            dict(quality=dict(id=max_id, resolution=2160), allowed=False) for _ in range(40)
+        ])
+        profile = dict(id=2, cutoff=max_id, upgradeAllowed=False, minFormatScore=100,
+                       cutoffFormatScore=max_id, minUpgradeFormatScore=max_id, items=[quality] * 50,
+                       formatItems=[dict(format=max_id, score=-max_id)] * 60, language=dict(id=-2))
+        file = dict(id=max_id, movieId=7, size=max_value, customFormatScore=max_id,
+                    quality=dict(quality=dict(id=max_id, resolution=2160, source="bluray")),
+                    languages=[dict(id=max_id)] * 30, mediaInfo={
+                        "runTime": "12:01:32.5", "videoBitrate": max_value, "audioBitrate": max_value,
+                        "videoCodec": "MPEG-2", "audioCodec": "TrueHD Atmos", "audioChannels": 7.1,
+                        "videoDynamicRangeType": "DV HDR10Plus",
+                    })
+        history = [dict(movieId=7, eventType="downloadFolderImported", customFormatScore=-max_id)] * 30
+        for service, view, responses in (
+            ("plex", "versions", [live]),
+            ("radarr", "selection", [dict(arr_item(), hasFile=True, movieFileId=max_id, runtime=max_value),
+                                     profile, file, history]),
+        ):
+            with self.subTest(service=service):
+                value = MediaStackAdapter(Mock(side_effect=responses)).read(read(service, view, 6, target_id=7))
+                envelope = json.dumps({"status": "ok", "result": value}, separators=(",", ":")).encode()
+                self.assertLess(len(envelope), MAX_RESPONSE - 128)
+
+    def test_wrong_primary_identity_fails_closed_before_following(self):
+        for service, view, response in (
+            ("plex", "versions", plex_page("Metadata", {"ratingKey": "8"})),
+            ("radarr", "selection", dict(arr_item(), id=8, hasFile=True, movieFileId=30)),
+        ):
+            with self.subTest(service=service):
+                request = Mock(return_value=response)
+                with self.assertRaises(EffectDenied):
+                    MediaStackAdapter(request).read(read(service, view, target_id=7))
+                self.assertEqual(request.call_count, 1)
+
+    def test_wrong_related_identities_leave_evidence_unavailable(self):
+        request = Mock(side_effect=[
+            dict(arr_item(), hasFile=True, movieFileId=30),
+            {"id": 3},
+            {"id": 30, "movieId": 9},
+            [{"movieId": 9, "eventType": "grabbed", "customFormatScore": 120}],
+        ])
+        selection, = MediaStackAdapter(request).read(read("radarr", "selection", target_id=7))["items"]
+        for field in ("file", "profile", "history", "more_history"):
+            self.assertIsNone(selection[field])
+
+
 if __name__ == "__main__":
     unittest.main()

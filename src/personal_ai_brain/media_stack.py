@@ -30,11 +30,12 @@ _STATE_FIELDS = {
 _READS = {
     **{service: {"items": False, resource: True, "profiles": False}
        for service, resource in _ARR.items()},
+    "radarr": {"items": False, "movie": True, "profiles": False, "selection": True},
     "prowlarr": dict.fromkeys(("indexers", "indexer_status", "applications", "health"), False)
     | {"indexer": True},
     "sabnzbd": {"queue": False, "history": False, "job": True},
     "qbittorrent": {"torrents": False, "torrent": True},
-    "plex": {"sections": False, "section_items": True, "metadata": True, "sessions": False},
+    "plex": {"sections": False, "section_items": True, "metadata": True, "versions": True, "sessions": False},
     "maintainerr": {"rules": False, "collections": False, "rule": True},
 }
 _EFFECTS = {
@@ -205,6 +206,67 @@ class MediaStackAdapter:
             _deny()
         return _identity("plex", rows[0], "ratingKey", target)
 
+    def _plex_versions(self, target, limit):
+        rows = _plex_rows(self._request(
+            "plex", "GET", f"/library/metadata/{target}", query={"checkFiles": 1},
+        ), "Metadata")
+        if len(rows) != 1:
+            _deny()
+        item = _identity("plex", rows[0], "ratingKey", target)
+        media = rows[0].get("Media")
+        if type(media) is not list:
+            return {**item, "versions": None, "more_versions": None}
+        # Cap parts across all versions so a multi-part item fits the socket.
+        remaining_parts = 6
+        versions = []
+        for row in media[:limit]:
+            version = _version(row, min(limit, remaining_parts))
+            remaining_parts -= len(version["parts"] or ())
+            versions.append(version)
+        return {**item, "versions": versions, "more_versions": len(media) > limit}
+
+    def _radarr_selection(self, target, limit):
+        movie = self._request("radarr", "GET", f"/api/v3/movie/{target}")
+        item = _arr_item("radarr", movie, target)
+        file_id = _integer(movie.get("movieFileId"), 1, 2147483647)
+        if "movieFileId" not in movie:
+            nested_file = _nested_id(movie.get("movieFile"))
+            file_id = nested_file if _positive(nested_file) else None
+        has_file = _flag(movie.get("hasFile"))
+        result = {
+            **item, "has_file": has_file, "movie_file_id": file_id,
+            "runtime_minutes": _integer(movie.get("runtime")),
+            "original_language_id": _nested_id(movie.get("originalLanguage")),
+            "profile": None, "file": None, "history": None, "more_history": None,
+        }
+        profile_id = item["qualityProfileId"]
+        try:
+            profile = self._request("radarr", "GET", f"/api/v3/qualityprofile/{profile_id}")
+            _identity("radarr", profile, "id", profile_id)
+            result["profile"] = _profile(profile)
+        except (EffectDenied, TypeError, AttributeError, KeyError):
+            pass
+        if has_file is True and file_id is not None:
+            try:
+                file = self._request("radarr", "GET", f"/api/v3/moviefile/{file_id}")
+                _identity("radarr", file, "id", file_id)
+                _identity("radarr", file, "movieId", target)
+                result["file"] = _movie_file(file)
+            except (EffectDenied, TypeError, AttributeError, KeyError):
+                pass
+        try:
+            # This existing endpoint is movie-scoped, but returns an unpaged array.
+            # The transport caps the response bytes and projection caps the records.
+            history = _rows(self._request(
+                "radarr", "GET", "/api/v3/history/movie", query={"movieId": target},
+            ))
+            for row in history[:limit]:
+                _identity("radarr", row, "movieId", target)
+            result.update(_bounded(history, limit, "history", _history_event))
+        except (EffectDenied, TypeError, AttributeError, KeyError):
+            pass
+        return result
+
     def _maintainerr_rule(self, target):
         row = self._request("maintainerr", "GET", f"/api/rules/{target}")
         return _identity("maintainerr", row, "id", target)
@@ -219,6 +281,8 @@ class MediaStackAdapter:
         return {"service": service, "view": view, "items": items}
 
     def _read(self, service, view, limit, target):
+        if service == "radarr" and view == "selection":
+            return [self._radarr_selection(target, limit)]
         if service in _ARR:
             base = f"/api/v3/{_ARR[service]}"
             if target is not None:
@@ -257,6 +321,8 @@ class MediaStackAdapter:
             path = "/api/rules" if view == "rules" else "/api/collections/overlay-data"
             rows = _rows(self._request(service, "GET", path))
             return [_identity(service, row, "id") for row in rows[:limit]]
+        if view == "versions":
+            return [self._plex_versions(target, limit)]
         if view == "metadata":
             return [self._plex_metadata(target)]
         if view == "sessions":
@@ -372,3 +438,145 @@ class MediaStackAdapter:
             raise EffectUncertain("effect_outcome_uncertain") from None
         return {"status": "acknowledged" if field is None else "verified",
                 "target_id": target, "readback": after}
+
+
+def _integer(value, low=0, high=2**53 - 1):
+    return value if type(value) is int and low <= value <= high else None
+
+
+def _score(value):
+    return _integer(value, -(2**31), 2**31 - 1)
+
+
+def _flag(value):
+    return value if type(value) is bool else None
+
+
+def _plex_flag(value):
+    if type(value) in (str, int) and value in ("0", "1", 0, 1):
+        return value in ("1", 1)
+    return _flag(value)
+
+
+def _part(row):
+    exists, accessible = (_plex_flag(row.get(key)) for key in ("exists", "accessible"))
+    availability = "unknown"
+    if exists is False:
+        availability = "missing"
+    elif exists is True and accessible is True:
+        availability = "accessible"
+    return {
+        **_identity("plex", row, "id"), "availability": availability,
+        "exists": exists, "accessible": accessible,
+        "size_bytes": _integer(row.get("size")), "duration_ms": _integer(row.get("duration")),
+    }
+
+
+def _version(row, limit):
+    return {
+        **_identity("plex", row, "id"),
+        **_bounded(row.get("Part"), limit, "parts", _part),
+        **{key: _integer(row.get(key)) for key in ("width", "height", "bitrate", "duration", "audioChannels")},
+        "container": _label(row.get("container"), ("mkv", "mp4", "mpegts", "avi", "mov", "m4v")),
+        "video_codec": _label(row.get("videoCodec"), ("h264", "hevc", "av1", "mpeg2video", "vp9", "vc1")),
+        "audio_codec": _label(row.get("audioCodec"), ("aac", "ac3", "eac3", "dts", "truehd", "flac", "mp3", "opus")),
+    }
+
+
+def _bounded(rows, limit, field, project):
+    if type(rows) is not list:
+        return {field: None, f"more_{field}": None}
+    return {field: [project(row) for row in rows[:limit]], f"more_{field}": len(rows) > limit}
+
+
+def _nested_id(row):
+    return _integer(row.get("id"), 0, 2147483647) if type(row) is dict else None
+
+
+def _qualities(rows):
+    # The wire order is lowest to highest. Groups and qualities share the same
+    # ID space as the profile cutoff, and are explicitly tagged.
+    if type(rows) is not list:
+        return None, None
+    entries = []
+    remaining_members = 28
+    truncated = len(rows) > 32
+    for row in rows[:32]:
+        group = row.get("items")
+        if type(group) is list and group:
+            members = [[_nested_id(member.get("quality")), _flag(member.get("allowed"))]
+                       for member in group[:remaining_members]]
+            truncated |= len(members) < len(group)
+            remaining_members -= len(members)
+            entries.append(["group", _integer(row.get("id"), 1, 2147483647),
+                            _flag(row.get("allowed")), members])
+        else:
+            entries.append(["quality", _nested_id(row.get("quality")), _flag(row.get("allowed"))])
+    return entries, truncated
+
+
+def _format_score(row):
+    return {"format_id": _integer(row.get("format"), 1, 2147483647), "score": _score(row.get("score"))}
+
+
+def _profile(row):
+    formats = row.get("formatItems")
+    scored_formats = None
+    if type(formats) is list:
+        scored_formats = [fmt for fmt in formats if _score(fmt.get("score")) not in (0, None)]
+    language = row.get("language")
+    qualities, more_qualities = _qualities(row.get("items"))
+    return {
+        "cutoff_id": _integer(row.get("cutoff"), 0, 2147483647),
+        "upgrade_allowed": _flag(row.get("upgradeAllowed")),
+        "min_format_score": _score(row.get("minFormatScore")),
+        "cutoff_format_score": _score(row.get("cutoffFormatScore")),
+        "min_upgrade_format_score": _score(row.get("minUpgradeFormatScore")),
+        "language_id": _integer(language.get("id") if type(language) is dict else None, -2, 2147483647),
+        "qualities_low_to_high": qualities,
+        "more_qualities": more_qualities,
+        **_bounded(scored_formats, 18, "format_scores", _format_score),
+    }
+
+
+def _movie_file(row):
+    media = row.get("mediaInfo")
+    if type(media) is not dict:
+        media = {}
+    quality = row.get("quality")
+    if type(quality) is not dict:
+        quality = {}
+    source = quality.get("quality")
+    if type(source) is not dict:
+        source = {}
+    runtime = media.get("runTime")
+    seconds = None
+    if type(runtime) is str and re.fullmatch(r"[0-9]{2}:[0-5][0-9]:[0-5][0-9](?:\.[0-9]{1,7})?", runtime):
+        hours, minutes, seconds = map(int, runtime[:8].split(":"))
+        seconds += hours * 3600 + minutes * 60
+    return {
+        "quality_id": _nested_id(source),
+        "source": _label(source.get("source"), ("television", "telecine", "telesync", "cam", "dvd", "webdl", "webrip", "bluray")),
+        "resolution": _integer(source.get("resolution")),
+        "format_score": _score(row.get("customFormatScore")), "size_bytes": _integer(row.get("size")),
+        **_bounded(row.get("languages"), 12, "language_ids", _nested_id),
+        "run_time_seconds": seconds,
+        "video_bitrate": _integer(media.get("videoBitrate")),
+        "audio_bitrate": _integer(media.get("audioBitrate")),
+        "dynamic_range": _label(media.get("videoDynamicRangeType"), (
+            "SDR", "HDR10", "HDR10Plus", "HLG", "DV", "DV HDR10", "DV HDR10Plus", "DV HLG",
+        )),
+        "video_codec": _label(media.get("videoCodec"), ("x264", "x265", "h264", "h265", "AV1", "HEVC", "MPEG-2", "VC-1")),
+        "audio_codec": _label(media.get("audioCodec"), ("AAC", "AC3", "EAC3", "EAC3 Atmos", "DTS", "DTS-HD MA", "TrueHD", "TrueHD Atmos", "FLAC", "MP3", "Opus")),
+        "audio_channels": _label(str(media.get("audioChannels")), ("1", "2", "5.1", "7.1", "2.0", "7.1.4")),
+    }
+
+
+def _history_event(row):
+    return {
+        "event": _label(row.get("eventType"), (
+            "grabbed", "downloadFolderImported", "downloadFailed", "movieFileDeleted",
+            "movieFileRenamed", "movieFileImported", "downloadIgnored",
+        )),
+        "format_score": _score(row.get("customFormatScore")),
+    }
