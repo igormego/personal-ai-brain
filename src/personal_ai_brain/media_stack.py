@@ -319,7 +319,9 @@ class MediaStackAdapter:
             self._request(service, "PUT", f"/api/v3/{resource}/editor",
                           body={ids: [target], _ARR_FIELDS[operation]: value})
         elif service == "prowlarr":
-            if self._request(service, "POST", "/api/v1/indexer/test", body=provider) is not None:
+            response = self._request(service, "POST", "/api/v1/indexer/test", body=provider)
+            # Prowlarr returns an empty JSON object on successful validation.
+            if response not in (None, {}, "{}"):
                 _deny()
         elif service == "plex":
             if self._request(service, "PUT", f"/library/metadata/{target}/refresh") is not None:
