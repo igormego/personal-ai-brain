@@ -7,7 +7,7 @@ import re
 import stat
 
 from .arr_request_status import valid_request_status_row
-from .media_agent import MAX_READS, MODEL, MODEL_FIELDS, RADARR, ROOT_QUERIES, SEERR
+from .media_agent import MAX_READS, MODEL, MODEL_FAILURE_CODES, MODEL_FIELDS, RADARR, ROOT_QUERIES, SEERR
 
 RESOURCE_ID = "agents/media-agent"
 REPORT_PATH = Path("/media-agent-report/latest.json")
@@ -17,10 +17,8 @@ SOURCE_WINDOW = timedelta(seconds=120)
 RUN_STATUSES = {
     "diagnosed", "budget_exhausted", "insufficient_source_evidence",
     "invalid_tool_batch", "unregistered_or_replayed_tool_call",
-    "model_input_too_large", "model_response_invalid", "model_response_too_large",
-    "model_auth_unavailable", "model_rate_or_budget_limit", "model_http_unavailable",
-    "model_timeout", "model_network_unavailable",
-}
+    "model_input_too_large",
+} | MODEL_FAILURE_CODES
 SELECTOR = re.compile(r"(arr/seerr|arr/radarr)/(requests|movie|queue)(?::([1-9][0-9]{0,9}))?")
 STAMP = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:Z|\+00:00)")
 

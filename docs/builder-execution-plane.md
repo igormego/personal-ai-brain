@@ -326,3 +326,13 @@ directory, and `private_responses_key_file` to the local key file path. UUID
 report basenames are reserved for on-demand runs. The agent reserves the UUID
 in the protected directory before requesting model output. The resulting
 private report carries the UUID and the CLI prints the run status.
+
+On-demand TV diagnostics can use the existing Sonarr snapshots. The runner
+checks the same trusted switches as Control for Sonarr inventory and profiles
+(`PAB_MEDIA_RESOURCE_ENABLED`, `PAB_ARR_SONARR_ENABLED`, and
+`PAB_ARR_DISCLOSURE_APPROVED`). `PAB_ARR_SONARR_DIAGNOSTICS_ENABLED` also
+enables queue, health, and exact series follow-ups from local IDs discovered
+in inventory or queue evidence. Model evidence contains bounded IDs, counts,
+and status codes. Series titles and profile names stay local, so a title-only
+goal may have limited coverage. The daily report continues to use Radarr
+and Seerr.
