@@ -136,7 +136,8 @@ class Registry:
 def build_registry(core_state: Path, reader_factory, redactor, work_client=None,
                    media_plan_provider=None, host_audit_snapshot: Path | None = None,
                    *, media_resource_provider=None, host_storage_snapshot: Path | None = None,
-                   approved_effect_provider=None, movie_request_provider=None):
+                   approved_effect_provider=None, movie_request_provider=None,
+                   media_agent_report_provider=None):
     def runtime_health(_):
         health, code = runtime.health(core_state, core_state / "heartbeat.json")
         last = health.get("last_run", {})
@@ -253,9 +254,11 @@ def build_registry(core_state: Path, reader_factory, redactor, work_client=None,
         ))
     # Source-only opt-in: an explicitly trusted Media operator must supply the
     # sanitized, complete, timestamped read provider. Production does not wire it.
-    if media_resource_provider is not None:
+    if media_resource_provider is not None or media_agent_report_provider is not None:
+        from .media_agent_report import RESOURCE_ID as report_id
         from .assistant_media_resources import (
-            MediaResourceUnavailable, read_media_resource, validate_media_selector,
+            MediaResourceUnavailable, read_media_resource,
+            validate_media_selector as validate_legacy_media_selector,
         )
         media_query_broker = getattr(media_resource_provider, "query_broker", None)
         visible_queries = {}
@@ -266,18 +269,36 @@ def build_registry(core_state: Path, reader_factory, redactor, work_client=None,
                 if views:
                     visible_queries[resource_id] = sorted(views)
         visible_views = sorted({view for views in visible_queries.values() for view in views})
+        legacy_resources = []
+        if media_resource_provider is not None:
+            legacy_resources = ["sonarr/overview", "movies/watchlist-overview"]
+            visible_views = visible_views or ["items", "profiles"]
+        report_resources = []
+        if media_agent_report_provider is not None:
+            report_resources = [report_id]
+            visible_views.append("latest")
 
         def media_selector(value):
             try:
+                if type(value) is dict and value.get("resource_id") == report_id:
+                    if (media_agent_report_provider is not None
+                            and value == {"resource_id": report_id, "view": "latest", "limit": 1}
+                            and type(value["limit"]) is int):
+                        return value.copy()
+                    raise ValueError()
                 if (media_query_broker is not None and type(value) is dict
                         and value.get("resource_id") in RESOURCE_SCHEMAS):
                     return validate_query(value)
-                return validate_media_selector(value)
-            except (MediaResourceUnavailable, ValueError):
+                if media_resource_provider is None:
+                    raise ValueError()
+                return validate_legacy_media_selector(value)
+            except (MediaResourceUnavailable, ValueError, TypeError):
                 raise Rejected("invalid_media_resource") from None
 
         def media_read(arguments):
             try:
+                if arguments["resource_id"] == report_id:
+                    return media_agent_report_provider()
                 if (media_query_broker is not None
                         and arguments["resource_id"] in RESOURCE_SCHEMAS):
                     return media_query_broker.read(arguments, principal="owner")
@@ -292,9 +313,8 @@ def build_registry(core_state: Path, reader_factory, redactor, work_client=None,
             {"type": "object", "additionalProperties": False,
              "required": ["resource_id"],
              "properties": {"resource_id": {"type": "string",
-                                            "enum": ["sonarr/overview", "movies/watchlist-overview"] +
-                                                    list(visible_queries)},
-                            "view": {"type": "string", "enum": visible_views or ["items", "profiles"]},
+                                            "enum": legacy_resources + list(visible_queries) + report_resources},
+                            "view": {"type": "string", "enum": visible_views},
                             "limit": {"type": "integer", "minimum": 1, "maximum": 10},
                             "target_id": {"type": "integer", "minimum": 1, "maximum": 2147483647,
                                           "description": "Exact Sonarr series ID, Radarr TMDb ID or Seerr request ID, with limit 1."},

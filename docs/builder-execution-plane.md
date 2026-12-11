@@ -299,3 +299,30 @@ Verify the timer fired and the report records fresh reads from both services
 before recording live acceptance. Recurring operation requires an authorized
 schedule and budget. Keep the existing Work Runner, Control transport and
 media mutation settings in place.
+
+For the existing daily run, an operator can bind its daily-only report directory
+read-only at `/media-agent-report` in Control with the same UID (1000) and set
+`PAB_MEDIA_AGENT_REPORT_ENABLED=1`. The flag defaults to off. Ask “What did my
+latest Media Agent run find?” through the owner-authenticated Control capability
+`media.resource_read` using
+`{"resource_id":"agents/media-agent","view":"latest","limit":1}`.
+Control reads the existing `latest.json` and returns a bounded factual summary
+for reports up to 26 hours old, with source timestamps and freshness at run
+completion. Missing or invalid reports return `unavailable`. Older reports
+return `stale`.
+
+For an explicitly approved local on-demand run, use a separate owner-only
+directory. Keep this directory and its reservation files across retries.
+
+```bash
+python3 -B -m personal_ai_brain.media_agent \
+  --key-file "$private_responses_key_file" --allow-paid-call \
+  --goal "Check for paused downloads on requested movies" \
+  --request-id "$request_id" --report "$private_report_dir/$request_id.json"
+```
+
+Set `request_id` to a canonical UUID, `private_report_dir` to the protected
+directory, and `private_responses_key_file` to the local key file path. UUID
+report basenames are reserved for on-demand runs. The agent reserves the UUID
+in the protected directory before requesting model output. The resulting
+private report carries the UUID and the CLI prints the run status.

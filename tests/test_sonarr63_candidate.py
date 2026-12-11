@@ -21,7 +21,7 @@ def baseline(tmp_path):
     # their independently host-verified SHA-256 values in the production builder.
     directory = tmp_path / 'baseline'
     directory.mkdir()
-    ctl = (SOURCE / 'control.py').read_text()
+    ctl = builder.without_media_agent_report((SOURCE / 'control.py').read_text())
     # Remove only the separately reviewed default-off effect registration
     # before comparing to the immutable Sonarr63 baseline.
     approved_registration = (
@@ -82,6 +82,8 @@ def test_candidate_includes_only_approved_control_delta(tmp_path):
         enabled = module.build_registry(tmp_path, None, Redactor(), media_resource_provider=lambda _: {})
         assert set(enabled.capabilities) - set(default.capabilities) == {'media.resource_read'}
         assert 'media.plan_movie' not in enabled.capabilities
+        assert 'agents/media-agent' not in (out / 'control.py').read_text()
+        assert 'PAB_MEDIA_AGENT_REPORT_ENABLED' not in (out / 'control_worker.py').read_text()
     finally:
         del sys.modules[spec.name]
     assert json.loads((out / 'manifest.json').read_text()) == manifest
