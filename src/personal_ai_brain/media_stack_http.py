@@ -60,7 +60,10 @@ class LocalMediaHTTP:
         origin = f"http://127.0.0.1:{_PORTS[service]}"
         url = origin + path + ("?" + urlencode(query) if query else "")
         headers = {"Accept": "application/json", **(headers or {})}
-        with self._opener.open(Request(url, data=data, headers=headers, method=method), timeout=12) as res:
+        # A Prowlarr test waits for its configured external provider. Leave
+        # room for that response within the host socket's 85-second service limit.
+        timeout = 45 if (service, method, path) == ("prowlarr", "POST", "/api/v1/indexer/test") else 12
+        with self._opener.open(Request(url, data=data, headers=headers, method=method), timeout=timeout) as res:
             payload = res.read(_MAX_RESPONSE + 1)
             if len(payload) > _MAX_RESPONSE:
                 raise ValueError

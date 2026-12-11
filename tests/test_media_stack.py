@@ -138,7 +138,7 @@ class MediaStackTests(unittest.TestCase):
         current = {"id": 7, "fields": [{"value": "current-private"}]}
         get = call("prowlarr", "GET", "/api/v1/indexer/7")
         args = effect("prowlarr", "test", True)
-        self.request.side_effect = [old, current, None, current]
+        self.request.side_effect = [old, current, {}, current]
         expected = self.adapter.prestate(args)
         self.assertEqual(expected, {"target_id": 7})
         self.assertEqual(self.adapter.apply(args, expected), {

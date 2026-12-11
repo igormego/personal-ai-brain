@@ -347,6 +347,33 @@ def publish_reserved_report(directory, name, report):
         os.fsync(directory)
 
 
+def parse_owner_effect(value):
+    from .media_stack import validate_effect
+    from .movie_request_socket import movie_target
+
+    effect = json.loads(value)
+    if type(effect) is dict and effect.get("service") == "seerr":
+        if (set(effect) != {"service", "operation", "target_id", "value"}
+                or effect["operation"] != "request_movie" or effect["value"] is not True):
+            raise EffectDenied("effect_denied")
+        movie_target({"tmdb_id": effect["target_id"]})
+        return effect
+    return validate_effect(effect)
+
+
+def apply_owner_effect(stack, path, effect, request_id):
+    if effect["service"] == "seerr":
+        from .movie_request_socket import MovieSocketClient
+
+        # The host independently verifies its expiring approval against both
+        # the request UUID and the exact film, even for this local caller.
+        receipt = MovieSocketClient(path).request({"tmdb_id": effect["target_id"]},
+                                                 request_id=request_id)
+        return receipt, receipt["effect_performed"]
+    receipt = stack.effect(effect, request_id=request_id)
+    return receipt, receipt["status"] in ("verified", "acknowledged")
+
+
 def run_report(args, directory=None):
     try:
         key = read_api_key(args.key_file)
@@ -362,8 +389,8 @@ def run_report(args, directory=None):
     report = diagnose(broker, partial(_post, api_key=key), goal=args.goal, stack=stack)
     if getattr(args, "effect", None) is not None and report["status"] == "diagnosed":
         try:
-            receipt = stack.effect(args.effect, request_id=args.request_id)
-            report["effect_performed"] = receipt["status"] in ("verified", "acknowledged")
+            receipt, performed = apply_owner_effect(stack, HOST_SOCKET, args.effect, args.request_id)
+            report["effect_performed"] = performed
             report["effect"] = receipt
         except EffectDenied:
             report["status"] = "effect_denied"
@@ -390,13 +417,11 @@ def main(argv: list[str] | None = None) -> int:
     if (args.goal is None) != (args.request_id is None):
         parser.error("--goal and --request-id are required together")
     if args.effect is not None:
-        from .media_stack import validate_effect
-
         if (args.goal is None or os.environ.get("PAB_MEDIA_STACK_ENABLED") != "1"
                 or os.environ.get("PAB_MEDIA_STACK_EFFECTS_ENABLED") != "1"):
             parser.error("--effect requires an enabled on-demand run")
         try:
-            args.effect = validate_effect(json.loads(args.effect))
+            args.effect = parse_owner_effect(args.effect)
         except (ValueError, RecursionError):
             parser.error("invalid typed effect")
     if args.goal is not None:
